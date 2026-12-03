@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RutaYa - Seguimiento de buses</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --azul:#1d4ed8; --azul2:#2563eb; --gris:#64748b; --fondo:#eef2f7; --borde:#e2e8f0;
+          --verde:#16a34a; --amarillo:#eab308; --rojo:#dc2626; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#cbd5e1;
+         display:flex; justify-content:center; min-height:100vh; color:#0f172a; }
+  .app { width:100%; max-width:430px; min-height:100vh; background:var(--fondo); position:relative;
+         display:flex; flex-direction:column; box-shadow:0 0 30px rgba(0,0,0,.15); }
+  .pantalla { display:none; flex:1; flex-direction:column; }
+  .pantalla.activa { display:flex; }
+  .cabecera { background:var(--azul); color:#fff; padding:18px 20px; display:flex; align-items:center; gap:12px; }
+  .cabecera h2 { font-size:18px; flex:1; }
+  .cabecera button { background:none; border:none; color:#fff; font-size:22px; cursor:pointer; }
+  .contenido { padding:22px; flex:1; overflow-y:auto; }
+  .logo { text-align:center; margin:30px 0 26px; }
+  .logo .icono { width:76px; height:76px; border-radius:22px; background:var(--azul); color:#fff;
+                 font-size:40px; display:inline-flex; align-items:center; justify-content:center; }
+  .logo h1 { margin-top:12px; font-size:26px; color:var(--azul); }
+  .logo p { color:var(--gris); font-size:14px; margin-top:4px; }
+  label { display:block; font-size:13px; color:var(--gris); margin:14px 0 6px; font-weight:600; }
+  input { width:100%; padding:13px 14px; border:1px solid var(--borde); border-radius:12px; font-size:15px; background:#fff; }
+  input:focus { outline:2px solid var(--azul2); border-color:transparent; }
+  .fila { display:flex; gap:10px; } .fila > div { flex:1; }
+  .btn { width:100%; padding:14px; border:none; border-radius:12px; background:var(--azul); color:#fff;
+         font-size:16px; font-weight:600; cursor:pointer; margin-top:22px; }
+  .btn:hover { background:var(--azul2); }
+  .btn.sec { background:#fff; color:var(--azul); border:1px solid var(--azul); margin-top:10px; }
+  .enlace { text-align:center; margin-top:18px; font-size:14px; color:var(--gris); }
+  .enlace a { color:var(--azul); font-weight:600; cursor:pointer; text-decoration:none; }
+  .error { background:#fee2e2; color:#991b1b; padding:10px 12px; border-radius:10px; font-size:14px; margin-top:14px; display:none; }
+  .saludo { background:var(--azul); color:#fff; padding:28px 22px 60px; }
+  .saludo h2 { font-size:24px; } .saludo p { opacity:.85; margin-top:4px; }
+  .buscador { margin:-34px 18px 0; background:#fff; border-radius:16px; padding:6px 6px 6px 16px;
+              display:flex; align-items:center; gap:8px; box-shadow:0 6px 20px rgba(0,0,0,.08); }
+  .buscador input { border:none; padding:12px 4px; } .buscador input:focus { outline:none; }
+  .buscador button { background:var(--azul); color:#fff; border:none; border-radius:12px; padding:11px 16px; cursor:pointer; font-weight:600; }
+  .titulo-sec { font-size:14px; color:var(--gris); font-weight:700; margin:22px 18px 10px; text-transform:uppercase; letter-spacing:.04em; }
+  .tarjeta { background:#fff; border-radius:14px; padding:14px 16px; margin:0 18px 10px; display:flex;
+             align-items:center; gap:14px; cursor:pointer; border:1px solid var(--borde); }
+  .tarjeta:hover { border-color:var(--azul2); }
+  .badge { min-width:46px; height:46px; border-radius:12px; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .tarjeta .info { flex:1; } .tarjeta .info b { display:block; font-size:15px; }
+  .tarjeta .info span { color:var(--gris); font-size:13px; }
+  #mapa { height:300px; width:100%; }
+  .panel { background:#fff; border-radius:20px 20px 0 0; margin-top:-18px; position:relative; z-index:500; padding:18px 18px 24px; flex:1; }
+  .estado-bus { display:flex; align-items:center; gap:8px; color:var(--verde); font-weight:700; font-size:14px; }
+  .punto { width:9px; height:9px; border-radius:50%; background:var(--verde); animation:latido 1.2s infinite; }
+  @keyframes latido { 50% { opacity:.3; } }
+  .metricas { display:flex; gap:10px; margin:14px 0; }
+  .metrica { flex:1; background:var(--fondo); border-radius:12px; padding:12px; text-align:center; }
+  .metrica b { display:block; font-size:22px; color:var(--azul); } .metrica span { font-size:12px; color:var(--gris); }
+  .proximo { background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:12px 14px; font-size:14px; }
+  .proximo b { color:var(--azul); }
+  .ia { font-size:11px; color:var(--gris); margin-top:6px; }
+  .lista-par { margin-top:14px; }
+  .par { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--borde); font-size:14px; }
+  .par .circ { width:12px; height:12px; border-radius:50%; border:3px solid var(--azul2); background:#fff; flex-shrink:0; }
+  .par.pasado { color:#94a3b8; } .par.pasado .circ { border-color:#cbd5e1; }
+  .par.sig .circ { background:var(--azul2); }
+  .par .nom { flex:1; } .par .t { text-align:right; font-size:13px; color:var(--gris); }
+  .par .t b { color:#0f172a; display:block; font-size:14px; }
+  .leyenda { display:flex; gap:14px; font-size:13px; margin:6px 0 14px; flex-wrap:wrap; }
+  .leyenda i { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+  .est { background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:10px; border-left:6px solid #cbd5e1; }
+  .est.verde { border-left-color:var(--verde); } .est.amarillo { border-left-color:var(--amarillo); } .est.rojo { border-left-color:var(--rojo); }
+  .est .cab { display:flex; justify-content:space-between; align-items:center; font-weight:600; font-size:14px; }
+  .chips { display:flex; gap:6px; margin-top:8px; font-size:12px; }
+  .chip { padding:3px 9px; border-radius:20px; font-weight:600; }
+  .chip.c { background:#dcfce7; color:#166534; } .chip.p { background:#fef9c3; color:#854d0e; } .chip.x { background:#fee2e2; color:#991b1b; }
+  .acciones { display:flex; gap:6px; margin-top:10px; }
+  .acciones button { flex:1; padding:8px 4px; border-radius:9px; border:1px solid var(--borde); background:#fff; cursor:pointer; font-size:12px; font-weight:600; }
+  .acciones button.on { color:#fff; border-color:transparent; }
+  .acciones .bc.on { background:var(--verde); } .acciones .bp.on { background:var(--amarillo); } .acciones .bx.on { background:var(--rojo); }
+  .mi { font-size:11px; background:var(--azul); color:#fff; padding:2px 8px; border-radius:10px; }
+  .tabs { display:flex; background:#fff; border-top:1px solid var(--borde); position:sticky; bottom:0; z-index:600; }
+  .tabs button { flex:1; padding:12px 4px; border:none; background:none; font-size:12px; color:var(--gris); cursor:pointer; font-weight:600; }
+  .tabs button.on { color:var(--azul); }
+  .tabs button span { display:block; font-size:20px; }
+  .vacio { text-align:center; color:var(--gris); padding:30px; font-size:14px; }
+  .bus-icono { background:var(--azul); color:#fff; border:3px solid #fff; border-radius:50%; width:34px !important; height:34px !important;
+               display:flex; align-items:center; justify-content:center; font-size:17px; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ 1. INICIO DE SESIÓN ============ -->
+  <section class="pantalla activa" id="p-login">
+    <div class="contenido">
+      <div class="logo"><div class="icono">🚌</div><h1>RutaYa</h1><p>Sigue tu bus en tiempo real</p></div>
+      <form id="f-login">
+        <label>Correo electrónico</label><input type="email" name="correo" placeholder="tucorreo@gmail.com" required>
+        <label>Contraseña</label><input type="password" name="clave" placeholder="••••••" required>
+        <div class="error" id="e-login"></div>
+        <button class="btn">Iniciar sesión</button>
+      </form>
+      <p class="enlace"><a onclick="alert('Función disponible en la siguiente versión')">¿Olvidaste tu contraseña?</a></p>
+      <p class="enlace">¿No tienes cuenta? <a onclick="ir('registro')">Crear cuenta</a></p>
+      <p class="enlace">¿Eres conductor? <a href="/conductor">Panel del conductor</a></p>
+    </div>
+  </section>
+
+  <!-- ============ 2. REGISTRO ============ -->
+  <section class="pantalla" id="p-registro">
+    <div class="cabecera"><button onclick="ir('login')">←</button><h2>Crear cuenta</h2></div>
+    <div class="contenido">
+      <form id="f-registro">
+        <div class="fila">
+          <div><label>Nombre</label><input name="nombre" required></div>
+          <div><label>Apellido</label><input name="apellido" required></div>
+        </div>
+        <label>Fecha de nacimiento</label><input type="date" name="fecha_nacimiento">
+        <label>Correo electrónico</label><input type="email" name="correo" required>
+        <label>Contraseña</label><input type="password" name="clave" required>
+        <div class="error" id="e-registro"></div>
+        <button class="btn">Registrarme</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ 3. BIENVENIDA + BÚSQUEDA ============ -->
+  <section class="pantalla" id="p-inicio">
+    <div class="saludo">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 id="saludo">¡Hola!</h2>
+        <button onclick="salir()" style="background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:10px;padding:7px 12px;cursor:pointer">Salir</button>
+      </div>
+      <p>¿A dónde vas hoy?</p>
+    </div>
+    <form class="buscador" id="f-buscar">
+      <span>🔍</span><input id="q" placeholder="Busca tu destino, ruta o paradero">
+      <button>Buscar</button>
+    </form>
+    <div class="titulo-sec" id="t-res">Rutas disponibles</div>
+    <div id="resultados"></div>
+  </section>
+
+  <!-- ============ 4. SEGUIMIENTO + 5. ESTADO ============ -->
+  <section class="pantalla" id="p-ruta">
+    <div class="cabecera"><button onclick="volver()">←</button><h2 id="r-nombre">Ruta</h2></div>
+    <div id="vista-seg" style="display:flex;flex-direction:column;flex:1">
+      <div id="mapa"></div>
+      <div class="panel">
+        <div class="estado-bus"><div class="punto"></div><span>Unidad en ruta</span>
+          <span style="margin-left:auto;color:var(--gris);font-weight:400;font-size:12px" id="r-act"></span></div>
+        <div class="metricas">
+          <div class="metrica"><b id="r-tiempo">--</b><span>min al destino</span></div>
+          <div class="metrica"><b id="r-dist">--</b><span>km restantes</span></div>
+        </div>
+        <div class="proximo">Próximo paradero: <b id="r-prox">--</b> · <span id="r-prox-t"></span></div>
+        <p class="ia">🤖 Tiempos estimados calculados por el modelo de IA (Random Forest)</p>
+        <div class="lista-par" id="r-paraderos"></div>
+      </div>
+    </div>
+    <div id="vista-est" class="contenido" style="display:none">
+      <div class="leyenda"><span><i style="background:var(--verde)"></i>Confirmado</span>
+        <span><i style="background:var(--amarillo)"></i>Pendiente</span><span><i style="background:var(--rojo)"></i>Cancelado</span></div>
+      <p style="font-size:13px;color:var(--gris);margin-bottom:12px">Indica en qué paradero esperarás el bus. Así el conductor sabe dónde hay pasajeros.</p>
+      <div id="r-estado"></div>
+    </div>
+    <div class="tabs">
+      <button class="on" id="tab-seg" onclick="tab('seg')"><span>🗺️</span>Seguimiento</button>
+      <button id="tab-est" onclick="tab('est')"><span>🚏</span>Estado del servicio</button>
+    </div>
+  </section>
+</div>
+
+<script>
+let token = localStorage.getItem("token");
+let rutaActual = null, mapa = null, capas = {}, intervalo = null;
+
+// ---------- utilidades ----------
+function ir(p) {
+  document.querySelectorAll(".pantalla").forEach(s => s.classList.remove("activa"));
+  document.getElementById("p-" + p).classList.add("activa");
+}
+async function api(url, opciones = {}) {
+  const r = await fetch(url, { ...opciones, headers: { "Content-Type": "application/json",
+                                 Authorization: "Bearer " + (token || ""), ...(opciones.headers || {}) } });
+  const datos = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== "/api/login") { salir(); throw new Error("Sesión expirada"); }
+  if (!r.ok) throw new Error(datos.detail || "Ocurrió un error");
+  return datos;
+}
+function mostrarError(id, msg) { const e = document.getElementById(id); e.textContent = msg; e.style.display = msg ? "block" : "none"; }
+const datosForm = f => Object.fromEntries(new FormData(f).entries());
+
+// ---------- login y registro ----------
+document.getElementById("f-login").onsubmit = async e => {
+  e.preventDefault(); mostrarError("e-login", "");
+  try { entrar(await api("/api/login", { method: "POST", body: JSON.stringify(datosForm(e.target)) })); }
+  catch (err) { mostrarError("e-login", err.message); }
+};
+document.getElementById("f-registro").onsubmit = async e => {
+  e.preventDefault(); mostrarError("e-registro", "");
+  try { entrar(await api("/api/registro", { method: "POST", body: JSON.stringify(datosForm(e.target)) })); }
+  catch (err) { mostrarError("e-registro", err.message); }
+};
+function entrar(r) {
+  token = r.token; localStorage.setItem("token", token);
+  document.getElementById("saludo").textContent = "¡Hola, " + r.usuario.nombre + "! 👋";
+  ir("inicio"); buscar("");
+}
+async function salir() {
+  if (token) fetch("/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token } });
+  token = null; localStorage.removeItem("token"); clearInterval(intervalo); ir("login");
+}
+
+// ---------- búsqueda ----------
+document.getElementById("f-buscar").onsubmit = e => { e.preventDefault(); buscar(document.getElementById("q").value); };
+async function buscar(q) {
+  const rutas = await api("/api/rutas?q=" + encodeURIComponent(q));
+  document.getElementById("t-res").textContent = q ? `Resultados para "${q}"` : "Rutas disponibles";
+  document.getElementById("resultados").innerHTML = rutas.length ? rutas.map(r => `
+    <div class="tarjeta" onclick="abrirRuta('${r.id}')">
+      <div class="badge" style="background:${r.color}">${r.id}</div>
+      <div class="info"><b>${r.nombre}</b><span>${r.origen} → ${r.destino}</span></div><span>›</span>
+    </div>`).join("") : `<div class="vacio">No se encontraron rutas. Prueba con "Miraflores" o "Javier Prado".</div>`;
+}
+
+// ---------- seguimiento ----------
+async function abrirRuta(id) {
+  rutaActual = id; ir("ruta"); tab("seg");
+  if (!mapa) {
+    mapa = L.map("mapa", { zoomControl: false });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(mapa);
+  }
+  Object.values(capas).forEach(c => mapa.removeLayer(c)); capas = {};
+  const d = await actualizar(true);
+  setTimeout(() => mapa.invalidateSize(), 50);
+  clearInterval(intervalo); intervalo = setInterval(actualizar, 3000); // actualización constante (RNF2)
+  return d;
+}
+async function actualizar(primera = false) {
+  if (!rutaActual) return;
+  const d = await api(`/api/rutas/${rutaActual}/seguimiento`);
+  document.getElementById("r-nombre").textContent = d.ruta.nombre;
+  document.getElementById("r-tiempo").textContent = d.tiempo_restante_min ?? "--";
+  document.getElementById("r-dist").textContent = d.distancia_restante_km ?? "--";
+  document.getElementById("r-prox").textContent = d.proximo_paradero.nombre;
+  document.getElementById("r-prox-t").textContent = d.proximo_paradero.minutos_estimados + " min";
+  document.getElementById("r-act").textContent = "Actualizado " + d.actualizado;
+  document.getElementById("r-paraderos").innerHTML = d.paraderos.map(p => `
+    <div class="par ${p.pasado ? "pasado" : ""} ${p.indice === d.proximo_paradero.indice ? "sig" : ""}">
+      <div class="circ"></div><div class="nom">${p.nombre}</div>
+      <div class="t">${p.pasado ? "Ya pasó" : `<b>${p.minutos_estimados} min</b>${p.distancia_km} km`}</div>
+    </div>`).join("");
+
+  const puntos = d.paraderos.map(p => [p.lat, p.lng]);
+  if (primera) {
+    capas.linea = L.polyline(puntos, { color: d.ruta.color, weight: 6, opacity: .8 }).addTo(mapa);
+    d.paraderos.forEach((p, i) => {
+      capas["p" + i] = L.circleMarker([p.lat, p.lng], { radius: 7, color: d.ruta.color, fillColor: "#fff", fillOpacity: 1, weight: 3 })
+        .bindPopup(`<b>${p.nombre}</b>`).addTo(mapa);
+    });
+    capas.bus = L.marker([d.bus.lat, d.bus.lng], { icon: L.divIcon({ className: "bus-icono", html: "🚌", iconSize: [34, 34] }),
+                                                   zIndexOffset: 1000 }).bindPopup(`<b>${d.ruta.id}</b> · En ruta`).addTo(mapa);
+    mapa.fitBounds(capas.linea.getBounds(), { padding: [30, 30] });
+  } else {
+    capas.bus.setLatLng([d.bus.lat, d.bus.lng]);
+  }
+  return d;
+}
+
+// ---------- estado del servicio ----------
+async function cargarEstado() {
+  pintarEstado(await api(`/api/rutas/${rutaActual}/estado`));
+}
+function pintarEstado(e) {
+  const mio = e.mi_espera;
+  document.getElementById("r-estado").innerHTML = e.paraderos.map(p => {
+    const sel = mio && mio.paradero === p.indice ? mio.estado : null;
+    return `<div class="est ${p.color}">
+      <div class="cab"><span>${p.nombre}</span>${sel ? '<span class="mi">Tu paradero</span>' : ""}</div>
+      <div class="chips"><span class="chip c">${p.conteo.confirmado} confirmados</span>
+        <span class="chip p">${p.conteo.pendiente} pendientes</span><span class="chip x">${p.conteo.cancelado} cancelados</span></div>
+      <div class="acciones">
+        <button class="bc ${sel === "confirmado" ? "on" : ""}" onclick="marcar(${p.indice},'confirmado')">✓ Confirmar</button>
+        <button class="bp ${sel === "pendiente" ? "on" : ""}" onclick="marcar(${p.indice},'pendiente')">⏳ Pendiente</button>
+        <button class="bx ${sel === "cancelado" ? "on" : ""}" onclick="marcar(${p.indice},'cancelado')">✕ Cancelar</button>
+      </div></div>`;
+  }).join("");
+}
+async function marcar(paradero, estado) {
+  pintarEstado(await api(`/api/rutas/${rutaActual}/espera`, { method: "POST", body: JSON.stringify({ paradero, estado }) }));
+}
+
+// ---------- navegación ----------
+function tab(t) {
+  document.getElementById("vista-seg").style.display = t === "seg" ? "flex" : "none";
+  document.getElementById("vista-est").style.display = t === "est" ? "block" : "none";
+  document.getElementById("tab-seg").classList.toggle("on", t === "seg");
+  document.getElementById("tab-est").classList.toggle("on", t === "est");
+  if (t === "est") cargarEstado(); else if (mapa) setTimeout(() => mapa.invalidateSize(), 50);
+}
+function volver() { clearInterval(intervalo); rutaActual = null; ir("inicio"); }
+
+// ---------- al abrir la app ----------
+(async () => {
+  if (!token) return;
+  try { const u = await api("/api/yo"); entrar({ token, usuario: u }); } catch { salir(); }
+})();
+</script>
+</body>
+</html>

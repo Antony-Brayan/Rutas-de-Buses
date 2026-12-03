@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RutaYa - Panel del conductor</title>
+<style>
+  :root { --azul:#1d4ed8; --azul2:#2563eb; --gris:#64748b; --fondo:#eef2f7; --borde:#e2e8f0;
+          --verde:#16a34a; --amarillo:#eab308; --rojo:#dc2626; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:#cbd5e1;
+         display:flex; justify-content:center; min-height:100vh; color:#0f172a; }
+  .app { width:100%; max-width:430px; min-height:100vh; background:var(--fondo); display:flex; flex-direction:column;
+         box-shadow:0 0 30px rgba(0,0,0,.15); }
+  .pantalla { display:none; flex:1; flex-direction:column; }
+  .pantalla.activa { display:flex; }
+  .contenido { padding:22px; flex:1; }
+  .logo { text-align:center; margin:30px 0 26px; }
+  .logo .icono { width:76px; height:76px; border-radius:22px; background:#0f172a; color:#fff; font-size:38px;
+                 display:inline-flex; align-items:center; justify-content:center; }
+  .logo h1 { margin-top:12px; font-size:24px; color:#0f172a; }
+  .logo p { color:var(--gris); font-size:14px; margin-top:4px; }
+  label { display:block; font-size:13px; color:var(--gris); margin:14px 0 6px; font-weight:600; }
+  input { width:100%; padding:13px 14px; border:1px solid var(--borde); border-radius:12px; font-size:15px; background:#fff; }
+  input:focus { outline:2px solid var(--azul2); border-color:transparent; }
+  .pista { font-size:12px; color:var(--gris); margin-top:6px; }
+  .fila { display:flex; gap:10px; } .fila > div { flex:1; }
+  .btn { width:100%; padding:14px; border:none; border-radius:12px; background:var(--azul); color:#fff;
+         font-size:16px; font-weight:600; cursor:pointer; margin-top:22px; }
+  .btn:hover { background:var(--azul2); }
+  .enlace { text-align:center; margin-top:18px; font-size:14px; color:var(--gris); }
+  .enlace a { color:var(--azul); font-weight:600; cursor:pointer; text-decoration:none; }
+  .error { background:#fee2e2; color:#991b1b; padding:10px 12px; border-radius:10px; font-size:14px; margin-top:14px; display:none; }
+  .cabecera { background:#0f172a; color:#fff; padding:16px 18px 14px; }
+  .cabecera .fila { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .cabecera h1 { font-size:18px; }
+  .cabecera small { color:#94a3b8; font-size:12px; }
+  .cabecera button { background:rgba(255,255,255,.15); color:#fff; border:none; border-radius:10px; padding:7px 12px; cursor:pointer; font-size:13px; }
+  .volver { background:#0f172a; color:#fff; padding:16px 18px; display:flex; align-items:center; gap:12px; }
+  .volver button { background:none; border:none; color:#fff; font-size:22px; cursor:pointer; }
+  .volver h2 { font-size:17px; }
+  .en-vivo { display:flex; align-items:center; gap:6px; font-size:12px; color:#86efac; font-weight:600; }
+  .punto { width:8px; height:8px; border-radius:50%; background:#22c55e; animation:latido 1.2s infinite; }
+  @keyframes latido { 50% { opacity:.3; } }
+  .rutas { display:flex; gap:8px; padding:14px 18px 0; }
+  .rutas button { flex:1; padding:10px 6px; border:1px solid var(--borde); background:#fff; border-radius:12px;
+                  font-weight:700; font-size:14px; cursor:pointer; color:var(--gris); }
+  .rutas button.on { background:var(--azul); color:#fff; border-color:transparent; }
+  .resumen { margin:14px 18px 6px; background:#fff; border-radius:16px; padding:16px; display:flex; gap:12px; border:1px solid var(--borde); }
+  .resumen .caja { flex:1; text-align:center; }
+  .resumen .caja b { display:block; font-size:30px; color:var(--azul); line-height:1.1; }
+  .resumen .caja span { font-size:12px; color:var(--gris); }
+  .resumen .sep { width:1px; background:var(--borde); }
+  .proximo { margin:0 18px 6px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:11px 14px; font-size:14px; }
+  .proximo b { color:var(--azul); }
+  .titulo { font-size:12px; color:var(--gris); font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin:16px 18px 8px; }
+  .par { background:#fff; border-radius:14px; padding:13px 14px 13px 16px; margin:0 18px 10px; border:1px solid var(--borde); border-left:6px solid #cbd5e1; }
+  .par.verde { border-left-color:var(--verde); }
+  .par.amarillo { border-left-color:var(--amarillo); }
+  .par.rojo { border-left-color:var(--rojo); }
+  .par.pasado { opacity:.5; }
+  .par.proximo-par { box-shadow:0 0 0 2px var(--azul); }
+  .par .cab { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .par .nom { font-weight:700; font-size:14px; }
+  .etiqueta { font-size:11px; font-weight:700; padding:3px 8px; border-radius:10px; white-space:nowrap; }
+  .etiqueta.proximo { background:var(--azul); color:#fff; }
+  .etiqueta.pasado { background:#e2e8f0; color:#475569; }
+  .par .cuerpo { display:flex; align-items:center; gap:12px; margin-top:8px; }
+  .par .numero { font-size:34px; font-weight:800; min-width:56px; text-align:center; line-height:1; }
+  .par .numero span { display:block; font-size:10px; font-weight:600; color:var(--gris); margin-top:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; flex:1; }
+  .chip { padding:4px 9px; border-radius:20px; font-size:12px; font-weight:600; }
+  .chip.c { background:#dcfce7; color:#166534; }
+  .chip.p { background:#fef9c3; color:#854d0e; }
+  .chip.x { background:#fee2e2; color:#991b1b; }
+  .par .pie { font-size:12px; color:var(--gris); margin-top:8px; }
+  .vacio { text-align:center; color:var(--gris); padding:30px; font-size:14px; }
+  .aviso { font-size:11px; color:var(--gris); text-align:center; padding:4px 18px 22px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ INICIO DE SESIÓN ============ -->
+  <section class="pantalla activa" id="s-login">
+    <div class="contenido">
+      <div class="logo"><div class="icono">🚌</div><h1>Panel del conductor</h1><p>RutaYa · Inicia sesión para ver tu ruta</p></div>
+      <form id="f-login">
+        <label>Correo electrónico</label><input type="email" name="correo" required>
+        <label>Contraseña</label><input type="password" name="clave" required>
+        <div class="error" id="e-login"></div>
+        <button class="btn">Iniciar sesión</button>
+      </form>
+      <p class="enlace">¿Eres conductor nuevo? <a onclick="ir('registro')">Crear cuenta</a></p>
+      <p class="enlace"><a href="/">← Volver a la app de pasajeros</a></p>
+    </div>
+  </section>
+
+  <!-- ============ REGISTRO ============ -->
+  <section class="pantalla" id="s-registro">
+    <div class="volver"><button onclick="ir('login')">←</button><h2>Crear cuenta de conductor</h2></div>
+    <div class="contenido">
+      <form id="f-registro">
+        <div class="fila">
+          <div><label>Nombre</label><input name="nombre" required></div>
+          <div><label>Apellido</label><input name="apellido" required></div>
+        </div>
+        <label>Correo electrónico</label><input type="email" name="correo" required>
+        <label>Contraseña de conductor</label><input type="password" name="clave" required>
+        <p class="pista">La contraseña de conductor es <b>admin</b>.</p>
+        <div class="error" id="e-registro"></div>
+        <button class="btn">Registrarme como conductor</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ PANEL ============ -->
+  <section class="pantalla" id="s-panel">
+    <div class="cabecera">
+      <div class="fila">
+        <h1>🚌 Panel del conductor</h1>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="en-vivo"><div class="punto"></div>En vivo</div>
+          <button onclick="salir()">Salir</button>
+        </div>
+      </div>
+      <small id="cab-ruta">Cargando ruta…</small>
+    </div>
+
+    <div class="rutas" id="rutas"></div>
+
+    <div class="resumen">
+      <div class="caja"><b id="total">--</b><span>pasajeros esperando<br>en tu ruta</span></div>
+      <div class="sep"></div>
+      <div class="caja"><b id="siguiente-n">--</b><span>en el próximo<br>paradero</span></div>
+    </div>
+
+    <div class="proximo" id="prox">Próximo paradero: --</div>
+
+    <div class="titulo">Paraderos</div>
+    <div id="lista"></div>
+    <div class="aviso" id="actualizado"></div>
+  </section>
+</div>
+
+<script>
+const RUTAS = [
+  { id: "B3", nombre: "Bus B3" },
+  { id: "C7", nombre: "Bus C7" },
+  { id: "A1", nombre: "Bus A1" },
+];
+let token = localStorage.getItem("token_conductor");
+let rutaActual = "B3";
+let timer = null;
+
+// ---------- utilidades ----------
+function ir(p) {
+  document.querySelectorAll(".pantalla").forEach(s => s.classList.remove("activa"));
+  document.getElementById("s-" + p).classList.add("activa");
+}
+async function api(url, opciones = {}) {
+  const r = await fetch(url, { ...opciones, headers: { "Content-Type": "application/json",
+                                 Authorization: "Bearer " + (token || ""), ...(opciones.headers || {}) } });
+  const datos = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(datos.detail || "Ocurrió un error");
+    e.status = r.status;
+    throw e;
+  }
+  return datos;
+}
+function mostrarError(id, msg) { const e = document.getElementById(id); e.textContent = msg; e.style.display = msg ? "block" : "none"; }
+const datosForm = f => Object.fromEntries(new FormData(f).entries());
+
+// ---------- inicio de sesión y registro ----------
+document.getElementById("f-login").onsubmit = async e => {
+  e.preventDefault(); mostrarError("e-login", "");
+  try { entrar(await api("/api/login", { method: "POST",
+          body: JSON.stringify({ ...datosForm(e.target), rol: "conductor" }) })); }
+  catch (err) { mostrarError("e-login", err.message); }
+};
+document.getElementById("f-registro").onsubmit = async e => {
+  e.preventDefault(); mostrarError("e-registro", "");
+  try { entrar(await api("/api/registro", { method: "POST",
+          body: JSON.stringify({ ...datosForm(e.target), rol: "conductor" }) })); }
+  catch (err) { mostrarError("e-registro", err.message); }
+};
+
+function entrar(r) {
+  token = r.token;
+  localStorage.setItem("token_conductor", token);
+  document.getElementById("cab-ruta").textContent = "Cargando ruta…";
+  pintarRutas();
+  ir("panel");
+  cargar();
+  clearInterval(timer);
+  timer = setInterval(cargar, 3000);  // actualización constante
+}
+function salir() {
+  if (token) fetch("/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token } });
+  token = null; localStorage.removeItem("token_conductor");
+  clearInterval(timer);
+  ir("login");
+}
+
+// ---------- panel ----------
+function pintarRutas() {
+  document.getElementById("rutas").innerHTML = RUTAS.map(r =>
+    `<button class="${r.id === rutaActual ? "on" : ""}" onclick="cambiarRuta('${r.id}')">${r.nombre}</button>`
+  ).join("");
+}
+function cambiarRuta(id) { rutaActual = id; pintarRutas(); cargar(); }
+
+async function cargar() {
+  if (!token) return;
+  try {
+    pintar(await api(`/api/conductor/${rutaActual}`));
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) return salir();
+    document.getElementById("lista").innerHTML = `<div class="vacio">No se pudo conectar con el servidor.</div>`;
+  }
+}
+
+function pintar(d) {
+  document.getElementById("cab-ruta").textContent = `${d.ruta.nombre} · ${d.ruta.origen} → ${d.ruta.destino}`;
+  document.getElementById("total").textContent = d.total_esperando;
+
+  const prox = d.paraderos.find(p => p.es_proximo);
+  if (prox) {
+    document.getElementById("siguiente-n").textContent = prox.esperando;
+    document.getElementById("prox").innerHTML =
+      `Próximo paradero: <b>${prox.nombre}</b> · llega en <b>${prox.minutos_estimados} min</b> (IA)`;
+  } else {
+    document.getElementById("siguiente-n").textContent = "--";
+    document.getElementById("prox").textContent = "Bus en el último paradero";
+  }
+
+  document.getElementById("lista").innerHTML = d.paraderos.map(p => {
+    if (p.pasado) {
+      return `<div class="par pasado">
+        <div class="cab"><span class="nom">${p.nombre}</span><span class="etiqueta pasado">Ya pasó</span></div>
+      </div>`;
+    }
+    return `<div class="par ${p.color} ${p.es_proximo ? "proximo-par" : ""}">
+      <div class="cab">
+        <span class="nom">${p.nombre}</span>
+        ${p.es_proximo ? '<span class="etiqueta proximo">Próximo</span>' : ""}
+      </div>
+      <div class="cuerpo">
+        <div class="numero">${p.esperando}<span>esperando</span></div>
+        <div class="chips">
+          <span class="chip c">${p.confirmados} confirmados</span>
+          <span class="chip p">${p.pendientes} pendientes</span>
+          <span class="chip x">${p.cancelados} cancelados</span>
+        </div>
+      </div>
+      <div class="pie">Llega en ${p.minutos_estimados} min</div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("actualizado").textContent = `Actualizado ${d.actualizado} · se actualiza cada 3 segundos`;
+}
+
+// ---------- al abrir la página ----------
+(async () => {
+  if (!token) return;
+  try {
+    const u = await api("/api/yo");
+    if (u.rol === "conductor") entrar({ token, usuario: u }); else salir();
+  } catch { salir(); }
+})();
+</script>
+</body>
+</html>
